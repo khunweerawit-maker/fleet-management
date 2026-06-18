@@ -1,0 +1,198 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  admin
+  maintenance
+  manager
+  driver
+}
+
+enum VehicleStatus {
+  active
+  in_repair
+  parked
+  sold
+}
+
+enum MileageSource {
+  manual
+  gps
+}
+
+enum DocumentType {
+  insurance
+  tax
+  act
+  other
+}
+
+enum WorkOrderType {
+  PM
+  repair
+}
+
+enum WorkOrderStatus {
+  pending
+  in_progress
+  done
+}
+
+enum IntervalType {
+  mileage
+  time
+}
+
+enum AlertType {
+  pm_due
+  document_expiry
+  repair_overdue
+}
+
+enum AlertSeverity {
+  green
+  yellow
+  red
+}
+
+enum FuelSource {
+  manual_entry
+  csv_import
+}
+
+enum IssueStatus {
+  open
+  in_progress
+  resolved
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(driver)
+  branch    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  vehicles     Vehicle[]
+  workOrders   WorkOrder[]
+  fuelRecords  FuelRecord[]
+  issueReports IssueReport[]
+}
+
+model Vehicle {
+  id             String        @id @default(cuid())
+  plateNumber    String        @unique
+  brand          String
+  model          String
+  year           Int
+  vehicleType    String
+  registeredDate DateTime
+  status         VehicleStatus @default(active)
+  currentMileage Float         @default(0)
+  mileageSource  MileageSource @default(manual)
+  branch         String?
+  photoUrl       String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  driverId String?
+  driver   User?   @relation(fields: [driverId], references: [id])
+
+  documents            VehicleDocument[]
+  workOrders           WorkOrder[]
+  maintenanceSchedules MaintenanceSchedule[]
+  fuelRecords          FuelRecord[]
+  alerts               Alert[]
+  issueReports         IssueReport[]
+}
+
+model VehicleDocument {
+  id         String       @id @default(cuid())
+  vehicleId  String
+  vehicle    Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  type       DocumentType
+  expiryDate DateTime
+  fileUrl    String?
+  createdAt  DateTime     @default(now())
+}
+
+model WorkOrder {
+  id               String          @id @default(cuid())
+  vehicleId        String
+  vehicle          Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  type             WorkOrderType
+  status           WorkOrderStatus @default(pending)
+  description      String
+  garage           String?
+  cost             Float?
+  mileageAtService Float?
+  partsReplaced    Json?
+  completedAt      DateTime?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id])
+}
+
+model MaintenanceSchedule {
+  id                 String       @id @default(cuid())
+  vehicleId          String
+  vehicle            Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  intervalType       IntervalType
+  intervalValue      Float
+  lastServiceMileage Float?
+  lastServiceDate    DateTime?
+  nextDueMileage     Float?
+  nextDueDate        DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+}
+
+model FuelRecord {
+  id            String     @id @default(cuid())
+  vehicleId     String
+  vehicle       Vehicle    @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  date          DateTime
+  liters        Float
+  amount        Float
+  mileageAtFill Float
+  station       String?
+  source        FuelSource @default(manual_entry)
+  createdAt     DateTime   @default(now())
+
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id])
+}
+
+model Alert {
+  id               String        @id @default(cuid())
+  type             AlertType
+  relatedVehicleId String
+  vehicle          Vehicle       @relation(fields: [relatedVehicleId], references: [id], onDelete: Cascade)
+  severity         AlertSeverity @default(green)
+  message          String
+  isRead           Boolean       @default(false)
+  createdAt        DateTime      @default(now())
+}
+
+model IssueReport {
+  id           String      @id @default(cuid())
+  vehicleId    String
+  vehicle      Vehicle     @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  reportedById String
+  reportedBy   User        @relation(fields: [reportedById], references: [id])
+  description  String
+  status       IssueStatus @default(open)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
